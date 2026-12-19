@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# First-boot cleanup of previous OS remnants on /sysroot after `bootc install to-existing-root --cleanup`.
+# Triggered automatically by bootc-destructive-cleanup.service when /sysroot/etc/bootc-destructive-cleanup exists.
+set -euo pipefail
+
+# Safety guard: only run inside a real bootc/ostree deployment with /sysroot/ostree or /sysroot/composefs
+if [[ ! -d /sysroot/ostree && ! -d /sysroot/composefs ]]; then
+    echo "bootc-cleanup: /sysroot does not look like a bootc deployment, aborting." >&2
+    exit 1
+fi
+
+mount -o remount,rw /sysroot
+
+# Delete everything at /sysroot top-level EXCEPT bootc/ostree/composefs/boot/state/lost+found
+shopt -s dotglob nullglob
+for entry in /sysroot/*; do
+    name=$(basename "$entry")
+    case "$name" in
+        boot|ostree|composefs|state|lost+found|.bootc-aleph.json)
+            continue
+            ;;
+        *)
+            rm -rf --one-file-system -- "$entry"
+            ;;
+    esac
+done

@@ -47,7 +47,7 @@ RUN pacman -U --noconfirm /tmp/aur-pkgs/*.pkg.tar.zst && \
 # Install immutable templates, scripts, nftables rules, SSH hardening & systemd units
 COPY rootfs/ /
 
-RUN chmod 0755 /usr/bin/node-init /usr/bin/node-render
+RUN chmod 0755 /usr/bin/node-init /usr/bin/node-render /usr/lib/bootc/fedora-bootc-destructive-cleanup
 
 # Enable services & timers in the image (node-specific units wait on /etc/node.env)
 RUN systemctl enable \

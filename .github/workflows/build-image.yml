@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths-ignore:
       - "**.md"
+  schedule:
+    # Weekly rebuild every Sunday at 02:00 UTC to refresh Arch, Xray, Certbot, and GeoIP
+    - cron: "0 2 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -28,16 +31,12 @@ jobs:
         env:
           GIT_DEFAULT_HASH: sha256
 
-      - name: Free disk space on runner
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
-
       - name: Lowercase image name
         id: meta
         run: |
           IMAGE_LOWER=$(echo "${REGISTRY}/${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')
           echo "image=${IMAGE_LOWER}" >> "$GITHUB_OUTPUT"
+          echo "cache=${IMAGE_LOWER}-cache" >> "$GITHUB_OUTPUT"
           echo "tag_sha=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
@@ -46,9 +45,16 @@ jobs:
 
       - name: Build bootc container image
         run: |
+          CACHE_ARGS=(--layers --cache-to "${{ steps.meta.outputs.cache }}")
+          if [[ "${{ github.event_name }}" == "schedule" ]]; then
+            CACHE_ARGS+=(--no-cache)
+          else
+            CACHE_ARGS+=(--cache-from "${{ steps.meta.outputs.cache }}")
+          fi
           podman build \
             --format oci \
             --pull=newer \
+            "${CACHE_ARGS[@]}" \
             -t "${{ steps.meta.outputs.image }}:latest" \
             -t "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag_sha }}" \
             -f Containerfile .

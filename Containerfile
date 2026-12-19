@@ -27,12 +27,13 @@ RUN mkdir -p /home/builder/pkgs && \
 # Stage 2: Final bootable Arch bootc OS image
 FROM ghcr.io/bootcrew/arch-bootc:latest
 
-# System tools + Certbot + official geoip/geosite data for Xray
+# System tools + Certbot + Caddy (h1/h2c fallback proxy) + official geoip/geosite data for Xray
 RUN pacman -Syu --noconfirm --needed \
         nftables \
         gettext \
         util-linux \
         certbot \
+        caddy \
         v2ray-geoip \
         v2ray-domain-list-community && \
     pacman -Scc --noconfirm
@@ -51,6 +52,7 @@ RUN chmod 0755 /usr/bin/node-init /usr/bin/node-render
 RUN systemctl enable \
         sshd.service \
         nftables.service \
+        caddy.service \
         node-render.service \
         xray.service \
         certbot-renew.timer \

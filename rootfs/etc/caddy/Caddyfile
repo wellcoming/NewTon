@@ -1,0 +1,15 @@
+{
+	auto_https off
+	admin off
+	servers :8080 {
+		protocols h1 h2c
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	header Alt-Svc `h3=":443"; ma=2592000`
+	reverse_proxy https://mtxtf.com:8443 {
+		header_up Host mtxtf.com
+	}
+}

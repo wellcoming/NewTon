@@ -37,7 +37,7 @@
         "decryption": "none",
         "fallbacks": [
           {
-            "dest": "mtxtf.com:8443"
+            "dest": "127.0.0.1:8080"
           }
         ]
       },

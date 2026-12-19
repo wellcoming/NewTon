@@ -60,3 +60,4 @@ RUN systemctl enable \
 
 # Validate bootc filesystem layout compliance
 RUN bootc container lint --no-truncate
+

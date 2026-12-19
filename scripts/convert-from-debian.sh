@@ -14,6 +14,20 @@ ROOT_FSTYPE=$(findmnt -no FSTYPE /)
 ROOT_DISK=$(lsblk -no PKNAME "$ROOT_DEV" | head -n1)
 BOOT_DEV=$(findmnt -no SOURCE /boot 2>/dev/null || true)
 
+# 抓取当前主网卡的静态 IPv4 配置（仅当默认路由不是 dhcp 时才需要固化静态网络，避免 DHCP 机器被写死）
+DEFAULT_ROUTE=$(ip -4 route show default | head -n1 || true)
+NET_IFACE=$(awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1); exit}}' <<< "$DEFAULT_ROUTE")
+NET_GW=$(awk '{for(i=1;i<=NF;i++) if($i=="via") {print $(i+1); exit}}' <<< "$DEFAULT_ROUTE")
+NET_PROTO=$(awk '{for(i=1;i<=NF;i++) if($i=="proto") {print $(i+1); exit}}' <<< "$DEFAULT_ROUTE")
+NET_CIDR=""
+if [[ -n "$NET_IFACE" ]]; then
+    NET_CIDR=$(ip -4 -o addr show dev "$NET_IFACE" scope global | awk '{print $4; exit}')
+fi
+NEED_STATIC_NET=0
+if [[ "$NET_PROTO" != "dhcp" && -n "$NET_CIDR" && -n "$NET_GW" ]]; then
+    NEED_STATIC_NET=1
+fi
+
 if [[ -d /sys/firmware/efi ]]; then
     FIRMWARE="UEFI"
 else
@@ -25,6 +39,11 @@ echo "引导模式: $FIRMWARE"
 echo "目标镜像: $IMAGE"
 echo "根分区:   $ROOT_DEV ($ROOT_FSTYPE) @ /dev/${ROOT_DISK}"
 [[ -n "$BOOT_DEV" ]] && echo "独立/boot: $BOOT_DEV"
+if [[ "$NEED_STATIC_NET" == "1" ]]; then
+    echo "网络模式: 静态 IPv4 (${NET_CIDR} via ${NET_GW}，转换后将自动写入 /etc/systemd/network/10-static.network)"
+else
+    echo "网络模式: DHCP (${NET_CIDR:-auto})"
+fi
 
 # 1. 安装 podman（UEFI 额外装 efibootmgr / e2fsprogs）
 apt-get update
@@ -129,6 +148,38 @@ EOF
 
     umount -R "$GRUB_MNT"
     rmdir "$GRUB_MNT"
+    trap - EXIT
+fi
+
+# 若原系统是静态 IPv4（如 AkkoCloud 等无 DHCP 商家），把当前生效的 IP/掩码/网关注入新部署的 /etc
+if [[ "$NEED_STATIC_NET" == "1" ]]; then
+    echo "正在写入静态网络配置 (${NET_CIDR} via ${NET_GW}) 到新部署 /etc/systemd/network/10-static.network..."
+    NET_MNT=$(mktemp -d)
+    trap 'umount -R "$NET_MNT" 2>/dev/null || true; rmdir "$NET_MNT" 2>/dev/null || true' EXIT
+    mount "$ROOT_DEV" "$NET_MNT"
+    if [[ "$FIRMWARE" == "BIOS" ]]; then
+        DEPLOY_ETC=$(find "${NET_MNT}/ostree/deploy" -maxdepth 4 -path "*/deploy/*.0/etc" -type d | head -n1)
+    else
+        DEPLOY_ETC=$(find "${NET_MNT}/state/deploy" -maxdepth 3 -path "*/etc" -type d | head -n1)
+    fi
+    if [[ -n "$DEPLOY_ETC" && -d "$DEPLOY_ETC" ]]; then
+        mkdir -p "${DEPLOY_ETC}/systemd/network"
+        cat > "${DEPLOY_ETC}/systemd/network/10-static.network" <<EOF
+[Match]
+Type=ether
+
+[Network]
+Address=${NET_CIDR}
+Gateway=${NET_GW}
+DNS=1.1.1.1
+DNS=8.8.8.8
+EOF
+        echo "已写入: ${DEPLOY_ETC}/systemd/network/10-static.network"
+    else
+        echo "警告: 未找到新部署的 etc 目录，请重启后在 VNC 中手动配置 /etc/systemd/network/10-static.network" >&2
+    fi
+    umount -R "$NET_MNT"
+    rmdir "$NET_MNT"
     trap - EXIT
 fi
 

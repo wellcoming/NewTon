@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - "**.md"
+      - "scripts/**"
   schedule:
     # Weekly rebuild every Sunday at 02:00 UTC to refresh Arch, Xray, Certbot, and GeoIP
     - cron: "0 2 * * 0"

@@ -52,7 +52,7 @@ if [[ "$FIRMWARE" == "UEFI" ]]; then
     umount /efi 2>/dev/null || true
     umount /boot 2>/dev/null || true
 
-    podman run --rm --privileged --pid=host --ipc=host \
+    podman run --rm --privileged --pid=host --ipc=host --network=host \
         -v /dev:/dev \
         -v /var/lib/containers:/var/lib/containers \
         -v /:/target \
@@ -82,7 +82,7 @@ else
     [[ -n "$ROOT_DISK" ]] || { echo "错误: 无法识别根磁盘设备" >&2; exit 1; }
 
     # 1) bootc 原地部署 ostree（--bootloader=none，避免强依赖 bootupd）
-    podman run --rm --privileged --pid=host --ipc=host \
+    podman run --rm --privileged --pid=host --ipc=host --network=host \
         -v /dev:/dev \
         -v /var/lib/containers:/var/lib/containers \
         -v /:/target \
@@ -108,7 +108,7 @@ else
         BLS_PATH="/boot/loader/entries"
     fi
 
-    podman run --rm --privileged --pid=host \
+    podman run --rm --privileged --pid=host --network=none \
         -v /dev:/dev \
         -v "${GRUB_MNT}:/grubtarget" \
         "$IMAGE" \

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# First-time per-node initializer (writes persistent /etc/node.env, issues Certbot cert, starts Xray)
+set -euo pipefail
+
+[[ $EUID -eq 0 ]] || { echo "请使用 root 权限运行 node-init" >&2; exit 1; }
+
+NODE_ENV="/etc/node.env"
+DEFAULT_DOMAIN_SUFFIX="mtxtf.com"
+DEFAULT_ACME_EMAIL="coming2wel@gmail.com"
+
+if [[ -f "$NODE_ENV" ]]; then
+    echo "检测到已有 $NODE_ENV："
+    cat "$NODE_ENV"
+    read -rp "是否覆盖重写? [y/N] " OVERWRITE
+    [[ "$OVERWRITE" =~ ^[Yy]$ ]] || exit 0
+fi
+
+read -rp "请输入主机名 (如 megan / gaemi / hilary): " HOST_WORD
+[[ -n "$HOST_WORD" ]] || { echo "主机名不能为空" >&2; exit 1; }
+
+read -rp "请输入主域名后缀 [默认: ${DEFAULT_DOMAIN_SUFFIX}]: " DOMAIN_SUFFIX
+DOMAIN_SUFFIX="${DOMAIN_SUFFIX:-$DEFAULT_DOMAIN_SUFFIX}"
+
+read -rp "请输入 ACME 邮箱 [默认: ${DEFAULT_ACME_EMAIL}]: " ACME_EMAIL
+ACME_EMAIL="${ACME_EMAIL:-$DEFAULT_ACME_EMAIL}"
+
+read -rp "请输入 UUID (直接回车随机生成): " INPUT_UUID
+UUID="${INPUT_UUID:-$(uuidgen)}"
+
+read -rp "请输入上行带宽 (Mbps): " UP_MBPS
+read -rp "请输入下行带宽 (Mbps): " DOWN_MBPS
+[[ -n "$UP_MBPS" && -n "$DOWN_MBPS" ]] || { echo "带宽不能为空" >&2; exit 1; }
+
+cat > "$NODE_ENV" <<EOF
+HOST_WORD=${HOST_WORD}
+DOMAIN_SUFFIX=${DOMAIN_SUFFIX}
+ACME_EMAIL=${ACME_EMAIL}
+UP_MBPS=${UP_MBPS}
+DOWN_MBPS=${DOWN_MBPS}
+UUID=${UUID}
+EOF
+chmod 0600 "$NODE_ENV"
+
+FULL_DOMAIN="${HOST_WORD}.${DOMAIN_SUFFIX}"
+hostnamectl set-hostname "$HOST_WORD"
+
+systemctl restart node-render.service
+
+CERT_FILE="/etc/letsencrypt/live/${FULL_DOMAIN}/fullchain.pem"
+if [[ ! -s "$CERT_FILE" ]]; then
+    echo "正在通过 Certbot (standalone HTTP-01 :80) 申请 ${FULL_DOMAIN} 证书..."
+    certbot certonly --standalone \
+        --non-interactive \
+        --agree-tos \
+        -m "$ACME_EMAIL" \
+        -d "$FULL_DOMAIN" \
+        || echo "提示: Certbot 申请失败（请确认 DNS 与 80 端口放行），稍后可手动重跑 certbot。"
+fi
+
+systemctl restart xray.service || echo "提示: Xray 启动失败，请检查证书后运行 systemctl restart xray.service。"
+
+echo ""
+echo "================================================================"
+echo "节点初始化完成 (${FULL_DOMAIN})，配置已持久化至 ${NODE_ENV}"
+echo "证书目录: /etc/letsencrypt/live/${FULL_DOMAIN}/"
+echo "----------------------------------------------------------------"
+echo "Xray VLESS:     vless://${UUID}@${FULL_DOMAIN}:443?encryption=none&flow=xtls-rprx-vision&security=tls&fp=chrome&type=tcp&headerType=none#${HOST_WORD}-tcp"
+echo "Xray Hysteria2: hysteria2://${UUID}@${FULL_DOMAIN}:443?insecure=0&mport=20000-50000#${HOST_WORD}-udp"
+echo "================================================================"

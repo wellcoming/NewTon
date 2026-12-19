@@ -1,0 +1,13 @@
+[Unit]
+Description=Render per-node Xray (VLESS + Hysteria2) runtime config from /etc/node.env
+ConditionPathExists=/etc/node.env
+After=local-fs.target
+Before=xray.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/node-render
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

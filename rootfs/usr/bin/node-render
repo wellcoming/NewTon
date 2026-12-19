@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Render runtime Xray config (VLESS-Vision TCP:443 + Hysteria2 UDP:443) from persistent /etc/node.env
+set -euo pipefail
+
+NODE_ENV="/etc/node.env"
+TPL_DIR="/usr/share/node/templates"
+OUT_DIR="/run/node"
+
+if [[ ! -f "$NODE_ENV" ]]; then
+    echo "node-render: $NODE_ENV not found; run 'node-init' first." >&2
+    exit 0
+fi
+
+# shellcheck disable=SC1090
+source "$NODE_ENV"
+
+: "${HOST_WORD:?HOST_WORD is required in /etc/node.env}"
+: "${UP_MBPS:?UP_MBPS is required in /etc/node.env}"
+: "${DOWN_MBPS:?DOWN_MBPS is required in /etc/node.env}"
+: "${UUID:?UUID is required in /etc/node.env}"
+
+DOMAIN_SUFFIX="${DOMAIN_SUFFIX:-mtxtf.com}"
+ACME_EMAIL="${ACME_EMAIL:-coming2wel@gmail.com}"
+FULL_DOMAIN="${HOST_WORD}.${DOMAIN_SUFFIX}"
+
+CERT_DIR="/etc/letsencrypt/live/${FULL_DOMAIN}"
+CERT_FILE="${CERT_DIR}/fullchain.pem"
+KEY_FILE="${CERT_DIR}/privkey.pem"
+
+export HOST_WORD DOMAIN_SUFFIX ACME_EMAIL FULL_DOMAIN UP_MBPS DOWN_MBPS UUID CERT_FILE KEY_FILE
+
+# Ensure hostname stays aligned with HOST_WORD across image updates
+if [[ "$(cat /etc/hostname 2>/dev/null || true)" != "$HOST_WORD" ]]; then
+    hostnamectl set-hostname "$HOST_WORD" 2>/dev/null || echo "$HOST_WORD" > /etc/hostname
+fi
+
+install -d -m 0755 "$OUT_DIR"
+
+VARS='${HOST_WORD}${DOMAIN_SUFFIX}${ACME_EMAIL}${FULL_DOMAIN}${UP_MBPS}${DOWN_MBPS}${UUID}${CERT_FILE}${KEY_FILE}'
+
+envsubst "$VARS" < "${TPL_DIR}/xray.json.tpl" > "${OUT_DIR}/xray.json"
+chmod 0640 "${OUT_DIR}/xray.json"
+chown root:root "${OUT_DIR}/xray.json"
+
+echo "node-render: rendered Xray (VLESS+Hysteria2) config for ${FULL_DOMAIN} (up=${UP_MBPS}M down=${DOWN_MBPS}M)"

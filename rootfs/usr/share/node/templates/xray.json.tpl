@@ -46,12 +46,11 @@
         "security": "tls",
         "tlsSettings": {
           "rejectUnknownSni": true,
-          "minVersion": "1.2",
+          "minVersion": "1.3",
           "alpn": ["h2", "http/1.1"],
           "curvePreferences": ["X25519MLKEM768"],
           "certificates": [
             {
-              "ocspStapling": 3600,
               "certificateFile": "${CERT_FILE}",
               "keyFile": "${KEY_FILE}"
             }
@@ -60,6 +59,7 @@
       },
       "sniffing": {
         "enabled": true,
+        "routeOnly": true,
         "destOverride": [
           "http",
           "tls"
@@ -88,7 +88,6 @@
           "curvePreferences": ["X25519MLKEM768"],
           "certificates": [
             {
-              "ocspStapling": 3600,
               "certificateFile": "${CERT_FILE}",
               "keyFile": "${KEY_FILE}"
             }
@@ -112,6 +111,7 @@
       },
       "sniffing": {
         "enabled": true,
+        "routeOnly": true,
         "destOverride": [
           "http",
           "tls",

@@ -59,7 +59,6 @@
       },
       "sniffing": {
         "enabled": true,
-        "routeOnly": true,
         "destOverride": [
           "http",
           "tls"
@@ -111,7 +110,6 @@
       },
       "sniffing": {
         "enabled": true,
-        "routeOnly": true,
         "destOverride": [
           "http",
           "tls",
@@ -123,7 +121,10 @@
   "outbounds": [
     {
       "protocol": "freedom",
-      "tag": "direct"
+      "tag": "direct",
+      "settings": {
+        "domainStrategy": "UseIPv4"
+      }
     },
     {
       "protocol": "blackhole",

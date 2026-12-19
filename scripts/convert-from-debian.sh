@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Convert an existing UEFI Debian/Ubuntu VPS in-place to the Arch bootc image.
 # Usage (run as root on Debian/Ubuntu):
-#   curl -fsSL https://raw.githubusercontent.com/<USER>/NewCon/main/scripts/convert-from-debian.sh | bash -s -- ghcr.io/<USER>/arch-node:latest
+#   curl -fsSL https://raw.githubusercontent.com/wellcoming/NewTon/main/scripts/convert-from-debian.sh | bash -s -- ghcr.io/wellcoming/arch-node:latest
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "请使用 root 权限运行" >&2; exit 1; }
@@ -57,7 +57,7 @@ podman run --rm --privileged --pid=host --ipc=host \
 # 6. bootc 在容器内无法改主板 EFI 启动项，宿主机补建 systemd-boot EFI 项并置顶
 if [[ -n "$ESP_DEV" ]]; then
     ESP_DISK=$(lsblk -no PKNAME "$ESP_DEV" | head -n1)
-    ESP_PART=$(cat "/sys/class/block/$(basename "$ESP_DEV")/partition")
+    ESP_PART=$(cat "/sys/class/block/$(basename "$ESP_DEV")/partition" 2>/dev/null || true)
     if [[ -n "$ESP_DISK" && -n "$ESP_PART" ]]; then
         efibootmgr --create \
             --disk "/dev/${ESP_DISK}" \

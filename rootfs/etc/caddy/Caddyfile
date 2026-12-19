@@ -1,7 +1,7 @@
 {
 	auto_https off
 	admin off
-	servers :8080 {
+	servers 127.0.0.1:8080 {
 		protocols h1 h2c
 	}
 }

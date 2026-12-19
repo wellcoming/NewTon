@@ -97,7 +97,7 @@
           "version": 2,
           "masquerade": {
             "type": "proxy",
-            "url": "https://file.mtxtf.com/",
+            "url": "https://mtxtf.com:8443/",
             "rewriteHost": true
           }
         },

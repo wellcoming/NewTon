@@ -10,7 +10,7 @@
 
 ## 首次部署到 VPS（二选一）
 
-### 方式 A：从现有 UEFI Debian / Ubuntu 一键原地转换
+### 方式 A：从现有 Debian / Ubuntu 一键原地转换（自动识别 UEFI / Legacy BIOS）
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wellcoming/NewTon/main/scripts/convert-from-debian.sh | bash -s -- ghcr.io/wellcoming/arch-node:latest
 reboot

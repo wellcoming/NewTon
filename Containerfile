@@ -27,13 +27,14 @@ RUN mkdir -p /home/builder/pkgs && \
 # Stage 2: Final bootable Arch bootc OS image
 FROM ghcr.io/bootcrew/arch-bootc:latest
 
-# System tools + Certbot + Caddy (h1/h2c fallback proxy) + official geoip/geosite data for Xray
+# System tools + Certbot + Caddy (h1/h2c fallback proxy) + GRUB 2.16 (BIOS blscfg) + official geoip/geosite data for Xray
 RUN pacman -Syu --noconfirm --needed \
         nftables \
         gettext \
         util-linux \
         certbot \
         caddy \
+        grub \
         v2ray-geoip \
         v2ray-domain-list-community && \
     pacman -Scc --noconfirm
@@ -57,6 +58,11 @@ RUN systemctl enable \
         xray.service \
         certbot-renew.timer \
         bootc-fetch-apply-updates.timer
+
+# Include ostree dracut module alongside bootc so both UEFI (composefs) and Legacy BIOS (ostree+GRUB) boot cleanly
+RUN printf 'add_dracutmodules+=" ostree "\n' > /usr/lib/dracut/dracut.conf.d/35-ostree-bios.conf && \
+    KVER=$(basename "$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d | head -n 1)") && \
+    dracut --force "/usr/lib/modules/${KVER}/initramfs.img" "${KVER}"
 
 # Validate bootc filesystem layout compliance
 RUN bootc container lint --no-truncate
